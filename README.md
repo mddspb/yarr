@@ -61,7 +61,8 @@ sudo apt install -y librtlsdr-dev libzmq3-dev build-essential gcc column
 
 При публикации тега `v*` release workflow дополнительно собирает `.deb` для
 `amd64`, `arm64` и `armhf` и прикладывает их к GitHub Release вместе с
-отдельными бинарными файлами.
+отдельными бинарными файлами. Все release-сборки выполняются на Ubuntu 22.04
+и проверяются на совместимость с `librtlsdr.so.0`, используемой в Raspberry Pi OS.
 
 ---
 
@@ -178,32 +179,23 @@ blacklist dvb_core
 ---
 
 ## 🚀 Автозапуск через systemd
-Для обеспечения отказоустойчивости создайте файл сервиса:
-```bash
-sudo nano /etc/systemd/system/yarr.service
-```
-Конфигурация:
-```ini
-[Unit]
-Description=YARR SDR Radio Router
-After=network.target
+В репозитории есть unit-файлы для YARR и AIS-catcher. YARR запускает RTL-SDR на
+162 МГц с частотой дискретизации 1.152 MS/s и усилением AUTO; AIS-catcher
+подключается к его потоку, не открывая SDR самостоятельно. Сервис
+`ais-catcher.service` требует `yarr.service`, поэтому systemd запустит YARR
+первым.
 
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/yarr -freq 162000000 -rate 1152000 -gain AUTO -stream ipc:///tmp/yarr_stream -control ipc:///tmp/yarr_control
-Restart=always
-RestartSec=5
-StandardOutput=journal
-StandardError=journal
-SyslogIdentifier=yarr
-
-[Install]
-WantedBy=multi-user.target
-```
-Активация сервиса:
+После сборки YARR и установки AIS-catcher установите бинарник и сервисы:
 ```bash
-sudo cp bin/yarr /usr/local/bin/
+sudo install -m 0755 bin/yarr /usr/local/bin/yarr
+sudo install -m 0644 systemd/yarr.service systemd/ais-catcher.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now yarr
+sudo systemctl enable --now yarr.service ais-catcher.service
 ```
-Просмотр логов в реальном времени: `sudo journalctl -u yarr -f`
+
+Unit ищет AIS-catcher через `/usr/bin/env` в стандартном системном `PATH`.
+Если бинарник установлен вне него, укажите его полный путь в
+`systemd/ais-catcher.service`. Просмотр журналов:
+```bash
+sudo journalctl -u yarr.service -u ais-catcher.service -f
+```
