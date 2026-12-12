@@ -1,0 +1,16 @@
+[Unit]
+Description=AIS-catcher using YARR IQ stream
+Requires=yarr.service
+After=yarr.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env AIS-catcher -v -z ipc:///tmp/yarr_stream,format=cu8,rate=1152000
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ais-catcher
+
+[Install]
+WantedBy=multi-user.target

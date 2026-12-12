@@ -1,0 +1,15 @@
+[Unit]
+Description=YARR SDR Radio Router
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/yarr -freq 162000000 -rate 1152000 -gain AUTO -stream ipc:///tmp/yarr_stream -control ipc:///tmp/yarr_control
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=yarr
+
+[Install]
+WantedBy=multi-user.target
