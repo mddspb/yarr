@@ -13,3 +13,10 @@ SyslogIdentifier=yarr
 
 [Install]
 WantedBy=multi-user.target
+
+
+Если AIS-catcher работает как aiscatcher, 
+можно настроить общую группу: добавьте Group=aiscatcher 
+и UMask=0007 в секцию [Service] файла yarr.service, 
+а для AIS-catcher задайте ту же группу, 
+если она ещё не назначена. После этого примените изменения:
