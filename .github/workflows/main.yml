@@ -39,43 +39,33 @@ jobs:
           name: yarr-linux-amd64
           path: dist/yarr-linux-amd64
 
-  build-arm64:
+   build-arm64:
     name: Build Linux arm64
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v5
+
+      - name: Run build inside ARM64 Container
+        uses: uraimo/run-on-arch-action@v3
         with:
-          go-version: '1.24.5'
-      - name: Install ARM64 cross-toolchain and libs
-        run: |
-          set -eu
-          sudo dpkg --add-architecture arm64
-          sudo sed -i -E 's|^deb (http://[^ ]+ubuntu\.com)|deb [arch=amd64] \1|' /etc/apt/sources.list
-          sudo tee /etc/apt/sources.list.d/arm-ports.list >/dev/null <<'EOF'
-          deb [arch=arm64,armhf] http://ubuntu.com jammy main restricted universe multiverse
-          deb [arch=arm64,armhf] http://ubuntu.com jammy-updates main restricted universe multiverse
-          deb [arch=arm64,armhf] http://ubuntu.com jammy-security main restricted universe multiverse
-          EOF
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu pkg-config librtlsdr-dev:arm64 libzmq3-dev:arm64
-      - name: Build Binary
-        env:
-          CGO_ENABLED: 1
-          GOOS: linux
-          GOARCH: arm64
-          CC: aarch64-linux-gnu-gcc
-          PKG_CONFIG_LIBDIR: /usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
-        run: |
-          set -eu
-          mkdir -p dist
-          go build -ldflags="-w -s" -o dist/yarr-linux-arm64 main.go
-          aarch64-linux-gnu-readelf -d dist/yarr-linux-arm64 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
-            echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
-            exit 1
-          }
+          arch: aarch64
+          distro: ubuntu22.04
+          run: |
+            apt-get update
+            apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
+            curl -fsSL https://go.dev/dl/go1.24.5.linux-arm64.tar.gz -o /tmp/go.tar.gz
+            tar -C /usr/local -xzf /tmp/go.tar.gz
+            export PATH="/usr/local/go/bin:$PATH"
+            go version | grep -Fq 'go1.24.5'
+            go mod tidy
+            mkdir -p dist
+            CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -ldflags="-w -s" -o dist/yarr-linux-arm64 main.go
+            readelf -d dist/yarr-linux-arm64 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
+              echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
+              exit 1
+            }
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -84,48 +74,37 @@ jobs:
 
   build-arm32:
     name: Build Linux arm32 (ARMv7)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v5
+
+      - name: Run build inside ARM32 Container
+        uses: uraimo/run-on-arch-action@v3
         with:
-          go-version: '1.24.5'
-      - name: Install ARMv7 cross-toolchain and libs
-        run: |
-          set -eu
-          sudo dpkg --add-architecture armhf
-          sudo sed -i -E 's|^deb (http://[^ ]+ubuntu\.com)|deb [arch=amd64] \1|' /etc/apt/sources.list
-          sudo tee /etc/apt/sources.list.d/arm-ports.list >/dev/null <<'EOF'
-          deb [arch=arm64,armhf] http://ubuntu.com jammy main restricted universe multiverse
-          deb [arch=arm64,armhf] http://ubuntu.com jammy-updates main restricted universe multiverse
-          deb [arch=arm64,armhf] http://ubuntu.com jammy-security main restricted universe multiverse
-          EOF
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabihf pkg-config librtlsdr-dev:armhf libzmq3-dev:armhf
-      - name: Build Binary
-        env:
-          CGO_ENABLED: 1
-          GOOS: linux
-          GOARCH: arm
-          GOARM: 7
-          CC: arm-linux-gnueabihf-gcc
-          PKG_CONFIG_LIBDIR: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
-        run: |
-          set -eu
-          mkdir -p dist
-          go build -ldflags="-w -s" -o dist/yarr-linux-arm32 main.go
-          arm-linux-gnueabihf-readelf -d dist/yarr-linux-arm32 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
-            echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
-            exit 1
-          }
+          arch: armv7
+          distro: ubuntu22.04
+          run: |
+            apt-get update
+            apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
+            curl -fsSL https://go.dev/dl/go1.24.5.linux-armv6l.tar.gz -o /tmp/go.tar.gz
+            tar -C /usr/local -xzf /tmp/go.tar.gz
+            export PATH="/usr/local/go/bin:$PATH"
+            go version | grep -Fq 'go1.24.5'
+            go mod tidy
+            mkdir -p dist
+            CGO_ENABLED=1 GOOS=linux GOARCH=arm GOARM=7 go build -ldflags="-w -s" -o dist/yarr-linux-arm32 main.go
+            readelf -d dist/yarr-linux-arm32 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
+              echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
+              exit 1
+            }
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: yarr-linux-arm32
           path: dist/yarr-linux-arm32
-
+          
   create_release:
     name: Create GitHub Release
     needs: [build-amd64, build-arm64, build-arm32]
