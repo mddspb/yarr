@@ -9,9 +9,6 @@ jobs:
   build-amd64:
     name: Build Linux amd64
     runs-on: ubuntu-22.04
-    defaults:
-      run:
-        working-directory: ./yarr
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -39,7 +36,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yarr-linux-amd64
-          path: yarr/dist/yarr-linux-amd64
+          path: dist/yarr-linux-amd64
 
   build-arm64:
     name: Build Linux arm64
@@ -73,7 +70,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yarr-linux-arm64
-          path: yarr/dist/yarr-linux-arm64
+          path: dist/yarr-linux-arm64
 
   build-arm32:
     name: Build Linux arm32 (ARMv7)
@@ -107,7 +104,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yarr-linux-arm32
-          path: yarr/dist/yarr-linux-arm32
+          path: dist/yarr-linux-arm32
 
   create_release:
     name: Create GitHub Release
@@ -129,9 +126,9 @@ jobs:
         run: |
           set -eu
           package_version="${VERSION#v}"
-          sh yarr/scripts/package-deb.sh dist/yarr-linux-amd64 "$package_version" amd64 dist
-          sh yarr/scripts/package-deb.sh dist/yarr-linux-arm64 "$package_version" arm64 dist
-          sh yarr/scripts/package-deb.sh dist/yarr-linux-arm32 "$package_version" armhf dist
+          sh scripts/package-deb.sh dist/yarr-linux-amd64 "$package_version" amd64 dist
+          sh scripts/package-deb.sh dist/yarr-linux-arm64 "$package_version" arm64 dist
+          sh scripts/package-deb.sh dist/yarr-linux-arm32 "$package_version" armhf dist
       - name: Create Release and Upload Assets
         uses: softprops/action-gh-release@v2
         with:
