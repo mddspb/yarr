@@ -53,12 +53,12 @@ jobs:
         run: |
           set -eu
           sudo dpkg --add-architecture arm64
+          sudo sed -i -E 's|^deb (http://[^ ]+ubuntu\.com)|deb [arch=amd64] \1|' /etc/apt/sources.list
           sudo tee /etc/apt/sources.list.d/arm-ports.list >/dev/null <<'EOF'
           deb [arch=arm64,armhf] http://ubuntu.com jammy main restricted universe multiverse
           deb [arch=arm64,armhf] http://ubuntu.com jammy-updates main restricted universe multiverse
           deb [arch=arm64,armhf] http://ubuntu.com jammy-security main restricted universe multiverse
           EOF
-          sudo sed -i -E 's/^deb (http:\/\/.*archive\.ubuntu\.com)/deb [arch=amd64] \1/' /etc/apt/sources.list
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu pkg-config librtlsdr-dev:arm64 libzmq3-dev:arm64
       - name: Build Binary
@@ -96,12 +96,12 @@ jobs:
         run: |
           set -eu
           sudo dpkg --add-architecture armhf
+          sudo sed -i -E 's|^deb (http://[^ ]+ubuntu\.com)|deb [arch=amd64] \1|' /etc/apt/sources.list
           sudo tee /etc/apt/sources.list.d/arm-ports.list >/dev/null <<'EOF'
           deb [arch=arm64,armhf] http://ubuntu.com jammy main restricted universe multiverse
           deb [arch=arm64,armhf] http://ubuntu.com jammy-updates main restricted universe multiverse
           deb [arch=arm64,armhf] http://ubuntu.com jammy-security main restricted universe multiverse
           EOF
-          sudo sed -i -E 's/^deb (http:\/\/.*archive\.ubuntu\.com)/deb [arch=amd64] \1/' /etc/apt/sources.list
           sudo apt-get update
           sudo apt-get install -y gcc-arm-linux-gnueabihf pkg-config librtlsdr-dev:armhf libzmq3-dev:armhf
       - name: Build Binary
