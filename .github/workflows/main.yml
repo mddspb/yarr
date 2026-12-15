@@ -51,13 +51,13 @@ jobs:
           arch: aarch64
           distro: ubuntu22.04
           run: |
+            set -eu
             apt-get update
             apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
-            curl -fsSL https://go.dev/dl/go1.24.5.linux-arm64.tar.gz -o /tmp/go.tar.gz
+            curl -fsSL https://go.dev -o /tmp/go.tar.gz
             tar -C /usr/local -xzf /tmp/go.tar.gz
             export PATH="/usr/local/go/bin:$PATH"
             go version | grep -Fq 'go1.24.5'
-            go mod tidy
             mkdir -p dist
             CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -ldflags="-w -s" -o dist/yarr-linux-arm64 main.go
             readelf -d dist/yarr-linux-arm64 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
@@ -84,13 +84,13 @@ jobs:
           arch: armv7
           distro: ubuntu22.04
           run: |
+            set -eu
             apt-get update
             apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
-            curl -fsSL https://go.dev/dl/go1.24.5.linux-armv6l.tar.gz -o /tmp/go.tar.gz
+            curl -fsSL https://go.dev -o /tmp/go.tar.gz
             tar -C /usr/local -xzf /tmp/go.tar.gz
             export PATH="/usr/local/go/bin:$PATH"
             go version | grep -Fq 'go1.24.5'
-            go mod tidy
             mkdir -p dist
             CGO_ENABLED=1 GOOS=linux GOARCH=arm GOARM=7 go build -ldflags="-w -s" -o dist/yarr-linux-arm32 main.go
             readelf -d dist/yarr-linux-arm32 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
