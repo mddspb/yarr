@@ -1,0 +1,140 @@
+name: Build and Release YARR
+
+on:
+  push:
+    tags:
+      - 'v*' # Срабатывает при пуше тегов, например v1.0.9
+
+jobs:
+  build-amd64:
+    name: Build Linux amd64
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: ./yarr
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.5'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
+      - name: Build Binary
+        env:
+          CGO_ENABLED: 1
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -ldflags="-w -s" -o dist/yarr-linux-amd64 main.go
+          readelf -d dist/yarr-linux-amd64 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
+            echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
+            exit 1
+          }
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yarr-linux-amd64
+          path: yarr/dist/yarr-linux-amd64
+
+  build-arm64:
+    name: Build Linux arm64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Run build inside ARM64 Container
+        uses: uraimo/run-on-arch-action@v3
+        with:
+          arch: aarch64
+          distro: ubuntu22.04
+          run: |
+            apt-get update
+            apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
+            curl -fsSL https://go.dev/dl/go1.24.5.linux-arm64.tar.gz -o /tmp/go.tar.gz
+            tar -C /usr/local -xzf /tmp/go.tar.gz
+            export PATH="/usr/local/go/bin:$PATH"
+            go version | grep -Fq 'go1.24.5'
+            cd yarr
+            go mod tidy
+            mkdir -p dist
+            CGO_ENABLED=1 GOOS=linux GOARCH=arm64 go build -ldflags="-w -s" -o dist/yarr-linux-arm64 main.go
+            readelf -d dist/yarr-linux-arm64 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
+              echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
+              exit 1
+            }
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yarr-linux-arm64
+          path: yarr/dist/yarr-linux-arm64
+
+  build-arm32:
+    name: Build Linux arm32 (ARMv7)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Run build inside ARM32 Container
+        uses: uraimo/run-on-arch-action@v3
+        with:
+          arch: armv7
+          distro: ubuntu22.04
+          run: |
+            apt-get update
+            apt-get install -y curl build-essential pkg-config librtlsdr-dev libzmq3-dev ca-certificates
+            curl -fsSL https://go.dev/dl/go1.24.5.linux-armv6l.tar.gz -o /tmp/go.tar.gz
+            tar -C /usr/local -xzf /tmp/go.tar.gz
+            export PATH="/usr/local/go/bin:$PATH"
+            go version | grep -Fq 'go1.24.5'
+            cd yarr
+            go mod tidy
+            mkdir -p dist
+            CGO_ENABLED=1 GOOS=linux GOARCH=arm GOARM=7 go build -ldflags="-w -s" -o dist/yarr-linux-arm32 main.go
+            readelf -d dist/yarr-linux-arm32 | grep -Fq 'Shared library: [librtlsdr.so.0]' || {
+              echo "Build must link against the librtlsdr.so.0 runtime ABI" >&2
+              exit 1
+            }
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yarr-linux-arm32
+          path: yarr/dist/yarr-linux-arm32
+
+  create_release:
+    name: Create GitHub Release
+    needs: [build-amd64, build-arm64, build-arm32]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Download all binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Build Debian packages
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -eu
+          package_version="${VERSION#v}"
+          sh yarr/scripts/package-deb.sh dist/yarr-linux-amd64 "$package_version" amd64 dist
+          sh yarr/scripts/package-deb.sh dist/yarr-linux-arm64 "$package_version" arm64 dist
+          sh yarr/scripts/package-deb.sh dist/yarr-linux-arm32 "$package_version" armhf dist
+      - name: Create Release and Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
